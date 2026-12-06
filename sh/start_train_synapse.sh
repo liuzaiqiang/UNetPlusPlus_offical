@@ -19,7 +19,10 @@ export SMOKE_TEST="${SMOKE_TEST:-0}"
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$PROJECT_DIR/logs"
 LOG="$PROJECT_DIR/logs/train_synapse_seed${SEED}_$(date +%Y%m%d_%H%M%S)_$$.log"
+export RUN_LOG="$LOG"
+export PROFILE_MODEL="${PROFILE_MODEL:-1}"
 if [[ "${FOREGROUND:-0}" == 1 ]]; then
+  printf 'LOG_FILE=%s\n' "$LOG"
   exec bash "$PROJECT_DIR/sh/_launch_synapse.sh" train >"$LOG" 2>&1
 fi
 nohup bash "$PROJECT_DIR/sh/_launch_synapse.sh" train >"$LOG" 2>&1 </dev/null &

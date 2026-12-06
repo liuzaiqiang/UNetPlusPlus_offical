@@ -19,3 +19,5 @@ MONITOR_TEST=0 SYNAPSE_TOPK_ENABLED=0 SAVE_LAST=1 bash sh/start_train_synapse.sh
 ```
 可覆盖 CONDA_BASE、CONDA_ENV_PREFIX、ROOT_PATH、VOLUME_PATH、LIST_DIR、NUM_WORKERS、IMG_SIZE、BASE_LR、BASE_FEATURES、SAVE_PNG、SAVE_PROBABILITY。
 未实现断点续训入口、其他数据集适配和论文拼图工具；不提供虚假可执行命令。
+
+冒烟脚本均后台启动，请查看返回日志是否出现 PASS，再执行下一步。PROFILE_MODEL=0 可显式关闭 THOP 和独立前向基准，原生参数量仍统计。安装脚本前台执行，方便发现依赖错误。

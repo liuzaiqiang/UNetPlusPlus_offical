@@ -179,7 +179,7 @@ def config():
                 save_last=env("SAVE_LAST", 1, int), monitor_test=env("MONITOR_TEST", 1, int),
                 metric_protocol=env("METRIC_PROTOCOL", "author"),
                 save_png=env("SAVE_PNG", 1, int), save_probability=env("SAVE_PROBABILITY", 0, int),
-                smoke=env("SMOKE_TEST", 0, int))
+                smoke=env("SMOKE_TEST", 0, int), profile_model=env("PROFILE_MODEL", 1, int))
 
 
 def validate_config(c):
@@ -189,7 +189,7 @@ def validate_config(c):
         raise ValueError("Invalid positive configuration")
     if not np.isfinite(c["base_lr"]) or c["base_lr"] <= 0 or not 0 <= c["threshold"] <= 100:
         raise ValueError("Invalid LR or Dice threshold")
-    for k in ("top_enabled", "save_last", "monitor_test", "save_png", "save_probability", "smoke"):
+    for k in ("top_enabled", "save_last", "monitor_test", "save_png", "save_probability", "smoke", "profile_model"):
         if c[k] not in (0, 1):
             raise ValueError(f"{k} must be 0 or 1")
     if c["metric_protocol"] not in ("author", "emcad"):
@@ -346,6 +346,45 @@ def evaluate(model, names, c, device, full=False, folder=None):
         model.train(previous)
 
 
+@torch.inference_mode()
+def profile_model(model, c, device, folder):
+    """独立统计单张网络前向；THOP 原始计数不乘2，与端到端耗时区分。"""
+    previous, ds = model.training, model.do_ds
+    model.eval()
+    model.do_ds = False
+    x = torch.zeros(1, 1, c["img_size"], c["img_size"], device=device)
+    stats = dict(input_shape=list(x.shape), dtype=str(x.dtype), device=str(device),
+                 total_parameters=sum(p.numel() for p in model.parameters()),
+                 trainable_parameters=sum(p.numel() for p in model.parameters() if p.requires_grad))
+    stats["frozen_parameters"] = stats["total_parameters"] - stats["trainable_parameters"]
+    def sync():
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+    try:
+        if c.get("profile_model", 1):
+            try:
+                from thop import profile
+                macs, params = profile(model, inputs=(x,), verbose=False)
+                stats.update(thop_macs=float(macs), thop_params=float(params),
+                             thop_note="THOP raw counts; unsupported operations may be omitted")
+            except Exception as exc:
+                raise RuntimeError("THOP profiling failed; investigate or explicitly set PROFILE_MODEL=0") from exc
+            for _ in range(5):
+                model(x)
+            sync()
+            start = time.perf_counter()
+            for _ in range(20):
+                model(x)
+            sync()
+            seconds = (time.perf_counter() - start) / 20
+            stats.update(forward_seconds=seconds, forward_fps=1/seconds, warmup=5, repeats=20)
+        dump(folder / "complexity.json", stats)
+        print("COMPLEXITY", stats, flush=True)
+    finally:
+        model.do_ds = ds
+        model.train(previous)
+
+
 def checkpoint_name(epoch, result, prefix="epoch"):
     def percent(x):
         return f"{100*x:.2f}"
@@ -370,6 +409,11 @@ def run_train(c):
     c["torch"] = torch.__version__
     c["cuda_runtime"] = torch.version.cuda
     c["cuda_visible_devices"] = os.getenv("CUDA_VISIBLE_DEVICES")
+    c["training_log"] = os.getenv("RUN_LOG")
+    c["python_executable"] = __import__("sys").executable
+    c["conda_prefix"] = os.getenv("CONDA_PREFIX")
+    c["train_samples"] = len(train)
+    c["test_cases"] = test
     c["protocol"] = "fixed_18_train_12_test"
     random.seed(c["seed"]); np.random.seed(c["seed"]); torch.manual_seed(c["seed"])
     torch.backends.cudnn.deterministic = True
@@ -387,6 +431,7 @@ def run_train(c):
     print("MODEL", model, "\nPARAMETERS", sum(p.numel() for p in model.parameters()),
           "TRAINABLE", sum(p.numel() for p in model.parameters() if p.requires_grad), flush=True)
     print("PRETRAINED: none; official generic network He initialization", flush=True)
+    profile_model(model, c, device, run)
     opt = torch.optim.SGD(model.parameters(), lr=c["base_lr"], momentum=0.99, nesterov=True, weight_decay=3e-5)
     loss_fn = criterion()
     loader = DataLoader(Slices(train, c), batch_size=c["batch_size"], shuffle=True,
@@ -467,7 +512,7 @@ def run_test(args):
     for key, var in (("root_path", "ROOT_PATH"), ("volume_path", "VOLUME_PATH"), ("list_dir", "LIST_DIR"), ("device", "DEVICE")):
         if var in os.environ:
             c[key] = os.environ[var]
-    for key, var in (("save_png", "SAVE_PNG"), ("save_probability", "SAVE_PROBABILITY")):
+    for key, var in (("save_png", "SAVE_PNG"), ("save_probability", "SAVE_PROBABILITY"), ("profile_model", "PROFILE_MODEL")):
         if var in os.environ:
             c[key] = int(os.environ[var])
     validate_config(c)
@@ -482,6 +527,7 @@ def run_test(args):
     folder.mkdir()
     dump(folder / "config.json", c)
     print("TEST_OUTPUT", folder, flush=True)
+    profile_model(model, c, device, folder)
     evaluate(model, test[:1] if c["smoke"] else test, c, device, full=True, folder=folder)
 
 

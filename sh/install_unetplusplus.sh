@@ -14,7 +14,7 @@ PY="$CONDA_ENV_PREFIX/bin/python"
 "$PY" -m pip install "torch==2.5.1" --index-url "$TORCH_INDEX_URL"
 "$PY" -m pip install "numpy==1.26.4" "scipy==1.11.4" "batchgenerators==0.25.1" \
   "MedPy==0.5.2" "h5py==3.11.0" "matplotlib==3.8.4" "segmentation-mask-overlay==0.3.4" \
-  "Pillow==10.4.0" "SimpleITK==2.4.0" "dicom2nifti==2.5.1" "nibabel==5.2.1" "tifffile==2024.8.30" "pandas==2.2.3" "scikit-learn==1.5.2" "scikit-image==0.24.0" "tqdm==4.66.5"
+  "thop==0.1.1.post2209072238" "Pillow==10.4.0" "SimpleITK==2.4.0" "dicom2nifti==2.5.1" "nibabel==5.2.1" "tifffile==2024.8.30" "pandas==2.2.3" "scikit-learn==1.5.2" "scikit-image==0.24.0" "tqdm==4.66.5"
 "$PY" -m pip install --no-deps -e "$PROJECT_DIR/pytorch"
 "$PY" -c 'import torch,h5py,medpy,batchgenerators,segmentation_mask_overlay; from nnunet.network_architecture.generic_UNetPlusPlus import Generic_UNetPlusPlus; print(torch.__version__, torch.version.cuda, torch.cuda.is_available()); assert torch.cuda.is_available(), "CUDA unavailable"'
 "$PY" -m pip check

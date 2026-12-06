@@ -8,6 +8,7 @@ export SAVE_PNG="${SAVE_PNG:-1}"
 export SAVE_PROBABILITY="${SAVE_PROBABILITY:-0}"
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG="$(dirname "$CHECKPOINT")/test_$(date +%Y%m%d_%H%M%S)_$$.log"
+export RUN_LOG="$LOG"
 nohup bash "$PROJECT_DIR/sh/_launch_synapse.sh" test --checkpoint "$CHECKPOINT" >"$LOG" 2>&1 </dev/null &
 PID=$!
 echo "$PID" >"$LOG.pid"

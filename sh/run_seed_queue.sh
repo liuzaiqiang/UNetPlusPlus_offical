@@ -9,6 +9,7 @@ if [[ "${1:-}" == "--worker" ]]; then
     if ! SEED="$seed" FOREGROUND=1 bash "$PROJECT_DIR/sh/start_train_synapse.sh"; then
       echo "[QUEUE] failed seed=$seed" >&2
       [[ "${CONTINUE_ON_ERROR:-0}" == 1 ]] || exit 1
+      continue
     fi
     echo "[QUEUE] finish seed=$seed $(date -Is)"
   done
